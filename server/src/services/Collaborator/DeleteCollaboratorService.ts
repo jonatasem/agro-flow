@@ -1,24 +1,22 @@
-// src/services/Collaborator/DeleteCollaboratorService.ts
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
+
+// Interface for the collaborator ID to be deleted
+export interface DeleteCollaboratorProps {
+  id: string;
+}
 
 export class DeleteCollaboratorService {
-  async execute({ id, userRole }: { id: string; userRole: string }) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para excluir colaboradores.",
-      );
-    }
-
-    const existing = await prismaClient.collaborator.findUnique({
+  async execute({ id }: DeleteCollaboratorProps) {
+    // Checks if a collaborator with this ID exists
+    const existing = await prisma.collaborator.findUnique({
       where: { id },
     });
-
     if (!existing) {
       throw new Error("Colaborador não encontrado.");
     }
 
-    await prismaClient.collaborator.delete({ where: { id } });
+    // Deletes the collaborator from the database
+    await prisma.collaborator.delete({ where: { id } });
 
     return { message: "Colaborador excluído com sucesso." };
   }
