@@ -1,8 +1,7 @@
-// src/services/Collaborator/CreateCollaboratorService.ts
 import { hash } from "bcryptjs";
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for the collaborator data to be registered
 export interface CreateCollaboratorProps {
   name: string;
   role: string;
@@ -10,7 +9,6 @@ export interface CreateCollaboratorProps {
   registration: string;
   password: string;
   city: string;
-  userRole: string;
 }
 
 export class CreateCollaboratorService {
@@ -21,15 +19,9 @@ export class CreateCollaboratorService {
     registration,
     password,
     city,
-    userRole,
   }: CreateCollaboratorProps) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para cadastrar colaboradores.",
-      );
-    }
-
-    const exists = await prismaClient.collaborator.findUnique({
+    // Check if the registration number already exists globally in the database
+    const exists = await prisma.collaborator.findUnique({
       where: { registration },
     });
 
@@ -37,9 +29,10 @@ export class CreateCollaboratorService {
       throw new Error("Esta matrícula já está cadastrada no sistema.");
     }
 
-    const hashedPassword = await hash(password, 8);
+    // Takes the password in plain text, applies a cryptographic hash algorithm with a salt, and generates a string
+    const hashedPassword = await hash(password, 10);
 
-    const collaborator = await prismaClient.collaborator.create({
+    const collaborator = await prisma.collaborator.create({
       data: {
         name,
         role,
@@ -49,6 +42,7 @@ export class CreateCollaboratorService {
         city,
         status: true,
       },
+      // Format of the employee's registered data
       select: {
         id: true,
         name: true,

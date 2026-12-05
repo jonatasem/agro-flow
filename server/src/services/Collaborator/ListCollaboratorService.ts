@@ -1,16 +1,9 @@
-// src/services/Collaborator/ListCollaboratorService.ts
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
 
 export class ListCollaboratorService {
-  async execute({ userRole }: { userRole: string }) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para listar colaboradores.",
-      );
-    }
-
-    return prismaClient.collaborator.findMany({
+  async execute(){
+    // Retrieves collaborators ordered alphabetically without exposing password hashes
+    return prisma.collaborator.findMany({
       select: {
         id: true,
         name: true,

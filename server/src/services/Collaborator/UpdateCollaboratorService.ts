@@ -1,7 +1,6 @@
-// src/services/Collaborator/UpdateCollaboratorService.ts
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for collaborator update parameters compatible with exactOptionalPropertyTypes
 export interface UpdateCollaboratorProps {
   id: string;
   name?: string | undefined;
@@ -10,7 +9,7 @@ export interface UpdateCollaboratorProps {
   registration?: string | undefined;
   city?: string | undefined;
   status?: boolean | undefined;
-  userRole: string;
+  userRole?: string | undefined;
 }
 
 export class UpdateCollaboratorService {
@@ -22,31 +21,26 @@ export class UpdateCollaboratorService {
     registration,
     city,
     status,
-    userRole,
   }: UpdateCollaboratorProps) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para atualizar colaboradores.",
-      );
-    }
-
-    const existing = await prismaClient.collaborator.findUnique({
+    // Checks if a collaborator with this ID exists
+    const existing = await prisma.collaborator.findUnique({
       where: { id },
     });
-
     if (!existing) {
       throw new Error("Colaborador não encontrado.");
     }
 
+    // Ensures the new registration number is not already used by another collaborator
     if (registration && registration !== existing.registration) {
-      const inUse = await prismaClient.collaborator.findUnique({
+      const registrationExists = await prisma.collaborator.findUnique({
         where: { registration },
       });
-      if (inUse) {
+      if (registrationExists) {
         throw new Error("Esta matrícula já está em uso por outro colaborador.");
       }
     }
 
+    // Builds an object containing only provided fields
     const updateData = {
       ...(name !== undefined && { name }),
       ...(role !== undefined && { role }),
@@ -56,7 +50,8 @@ export class UpdateCollaboratorService {
       ...(status !== undefined && { status }),
     };
 
-    return prismaClient.collaborator.update({
+    // Updates the collaborator and returns safe public fields
+    return prisma.collaborator.update({
       where: { id },
       data: updateData,
       select: {

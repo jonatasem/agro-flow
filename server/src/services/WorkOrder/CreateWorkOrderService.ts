@@ -1,7 +1,8 @@
-import prismaClient from "../../prisma/index.js";
+import { prisma } from "../../prisma/index.js";
 import { isManagement } from "../../config/roles.js";
 
-export interface SectorPayload {
+// interface for data sector
+export interface SectorDataProps {
   setor: string;
   qth: string;
   city: string;
@@ -9,13 +10,15 @@ export interface SectorPayload {
   qruDescricao: string;
 }
 
+// interface for WorkOrderService
 export interface CreateWorkOrderProps {
   equipmentId: string;
-  setores: SectorPayload[];
+  setores: SectorDataProps[];
   criadoPor: string;
   userRole: string;
 }
 
+// Requires following the official include pattern for workOrder in prisma.
 const WORK_ORDER_INCLUDE = {
   equipment: true,
   setores: {
@@ -40,14 +43,15 @@ export class CreateWorkOrderService {
       );
     }
 
-    const creator = await prismaClient.collaborator.findUnique({
+    const creator = await prisma.collaborator.findUnique({
       where: { id: criadoPor },
     });
+
     if (!creator) {
       throw new Error("Usuário criador não encontrado.");
     }
 
-    const equipment = await prismaClient.equipment.findUnique({
+    const equipment = await prisma.equipment.findUnique({
       where: { id: equipmentId },
     });
     if (!equipment) {
@@ -64,10 +68,10 @@ export class CreateWorkOrderService {
       }
 
       const operator =
-        (await prismaClient.operator.findUnique({
+        (await prisma.operator.findUnique({
           where: { id: item.operatorId },
         })) ??
-        (await prismaClient.operator.findUnique({
+        (await prisma.operator.findUnique({
           where: { registration: item.operatorId },
         }));
 
@@ -80,7 +84,7 @@ export class CreateWorkOrderService {
       resolvedOperatorIds.push(operator.id);
     }
 
-    const activeWorkOrder = await prismaClient.workOrder.findFirst({
+    const activeWorkOrder = await prisma.workOrder.findFirst({
       where: {
         equipmentId: equipment.id,
         status: "ABERTA",
@@ -98,14 +102,14 @@ export class CreateWorkOrderService {
     }));
 
     if (activeWorkOrder) {
-      await prismaClient.sectorService.createMany({
+      await prisma.sectorService.createMany({
         data: sectorsToCreate.map((s) => ({
           ...s,
           workOrderId: activeWorkOrder.id,
         })),
       });
 
-      const updated = await prismaClient.workOrder.findUnique({
+      const updated = await prisma.workOrder.findUnique({
         where: { id: activeWorkOrder.id },
         include: WORK_ORDER_INCLUDE,
       });
@@ -117,7 +121,7 @@ export class CreateWorkOrderService {
       return updated;
     }
 
-    return prismaClient.workOrder.create({
+    return prisma.workOrder.create({
       data: {
         equipmentId: equipment.id,
         status: "ABERTA",
