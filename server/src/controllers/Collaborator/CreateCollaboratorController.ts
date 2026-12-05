@@ -9,7 +9,10 @@ const createCollaboratorSchema = z.object({
   name: z.string().trim().min(1, "O nome é obrigatório."),
   role: z.string().trim().min(1, "O cargo é obrigatório."),
   sector: z.string().trim().min(1, "O setor é obrigatório."),
-  registration: z.string().trim().min(4, "A matrícula é obrigatória."),
+  registration: z
+    .string()
+    .trim()
+    .min(4, "A matrícula deve ter no mínimo 4 caracteres."),
   password: z.string().min(8, "A senha deve ter no mínimo 8 caracteres."),
   city: z.string().trim().min(1, "A cidade é obrigatória."),
 });
@@ -23,7 +26,7 @@ export class CreateCollaboratorController {
         .send({ error: "Sessão inválida ou usuário não autenticado." });
     }
 
-    // Checks if the logged-in user has admin permission
+    // Checks if the logged-in user has management permission
     if (!isManagement(request.userRole)) {
       return reply.status(403).send({
         error:
@@ -31,14 +34,14 @@ export class CreateCollaboratorController {
       });
     }
 
-    // Returns a result object with two possibilities
+    // Validates request body using Zod
     const parsed = createCollaboratorSchema.safeParse(request.body);
 
-    // If an error occurs with any data
+    // Returns validation errors when payload does not match the schema
     if (!parsed.success) {
       return reply.status(400).send({
         error: "Dados do colaborador inválidos.",
-        details: parsed.error.flatten().fieldErrors,
+        details: z.flattenError(parsed.error).fieldErrors,
       });
     }
 
