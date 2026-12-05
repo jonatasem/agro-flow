@@ -1,32 +1,44 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
+import { z } from "zod";
 import { CreateEquipmentService } from "../../services/Equipment/CreateEquipmentService.js";
 import { sendError } from "../../utils/handleControllerError.js";
+import { isManagement } from "../../config/roles.js";
+
+// Validates equipment payload fields using Zod
+const createEquipmentSchema = z.object({
+  name: z.string().trim().min(1, "O nome é obrigatório."),
+  fleet: z.string().trim().min(1, "A frota é obrigatória."),
+});
 
 export class CreateEquipmentController {
   async handle(request: FastifyRequest, reply: FastifyReply) {
+    // Checks if the user is logged in
     if (!request.userRole) {
       return reply
         .status(401)
         .send({ error: "Sessão inválida ou usuário não autenticado." });
     }
 
-    const { name, fleet } = (request.body ?? {}) as {
-      name?: string;
-      fleet?: string;
-    };
-
-    if (!name?.trim() || !fleet?.trim()) {
-      return reply
-        .status(400)
-        .send({ error: "Nome e frota são obrigatórios." });
+    // Checks if the logged-in user has management permission
+    if (!isManagement(request.userRole)) {
+      return reply.status(403).send({
+        error:
+          "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para cadastrar equipamentos.",
+      });
     }
 
-    try {
-      const created = await new CreateEquipmentService().execute({
-        name: name.trim(),
-        fleet: fleet.trim(),
-        userRole: request.userRole,
+    // Validates request body using Zod
+    const parsed = createEquipmentSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: "Dados do equipamento inválidos.",
+        details: z.treeifyError(parsed.error),
       });
+    }
+
+    // Calls the service to create the equipment
+    try {
+      const created = await new CreateEquipmentService().execute(parsed.data);
       return reply.status(201).send(created);
     } catch (error: unknown) {
       return sendError(reply, error, "Erro ao cadastrar equipamento.");

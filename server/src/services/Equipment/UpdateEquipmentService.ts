@@ -1,32 +1,25 @@
-// src/services/Equipment/UpdateEquipmentService.ts
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for equipment update parameters compatible with exactOptionalPropertyTypes
 export interface UpdateEquipmentProps {
   id: string;
   name?: string | undefined;
   fleet?: string | undefined;
-  userRole: string;
 }
 
 export class UpdateEquipmentService {
-  async execute({ id, name, fleet, userRole }: UpdateEquipmentProps) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para atualizar equipamentos.",
-      );
-    }
-
-    const existing = await prismaClient.equipment.findUnique({
+  async execute({ id, name, fleet }: UpdateEquipmentProps) {
+    // Checks if an equipment with this ID exists
+    const existing = await prisma.equipment.findUnique({
       where: { id },
     });
-
     if (!existing) {
       throw new Error("Equipamento não encontrado.");
     }
 
+    // Ensures the new fleet code is not already in use by another equipment
     if (fleet && fleet !== existing.fleet) {
-      const fleetInUse = await prismaClient.equipment.findUnique({
+      const fleetInUse = await prisma.equipment.findUnique({
         where: { fleet },
       });
       if (fleetInUse) {
@@ -34,12 +27,14 @@ export class UpdateEquipmentService {
       }
     }
 
+    // Builds an object containing only provided fields
     const updateData = {
       ...(name !== undefined && { name }),
       ...(fleet !== undefined && { fleet }),
     };
 
-    return prismaClient.equipment.update({
+    // Updates and returns the equipment record
+    return prisma.equipment.update({
       where: { id },
       data: updateData,
     });

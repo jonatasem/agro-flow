@@ -31,7 +31,7 @@ export class DeleteCollaboratorController {
     if (!parsedParams.success) {
       return reply.status(400).send({
         error: "Parâmetros da requisição inválidos.",
-        details: parsedParams.error.flatten().fieldErrors,
+        details: z.flattenError(parsedParams.error).fieldErrors,
       });
     }
 

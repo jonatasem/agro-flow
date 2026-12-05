@@ -1,24 +1,22 @@
-// src/services/Equipment/DeleteEquipmentService.ts
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
+
+// Interface for equipment deletion parameters
+export interface DeleteEquipmentProps {
+  id: string;
+}
 
 export class DeleteEquipmentService {
-  async execute({ id, userRole }: { id: string; userRole: string }) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para excluir equipamentos.",
-      );
-    }
-
-    const existing = await prismaClient.equipment.findUnique({
+  async execute({ id }: DeleteEquipmentProps) {
+    // Checks if an equipment with this ID exists
+    const existing = await prisma.equipment.findUnique({
       where: { id },
     });
-
     if (!existing) {
       throw new Error("Equipamento não encontrado.");
     }
 
-    await prismaClient.equipment.delete({ where: { id } });
+    // Deletes the equipment from the database
+    await prisma.equipment.delete({ where: { id } });
 
     return { message: "Equipamento excluído com sucesso." };
   }

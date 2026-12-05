@@ -49,7 +49,7 @@ export class UpdateCollaboratorController {
     if (!parsedParams.success) {
       return reply.status(400).send({
         error: "Parâmetros da requisição inválidos.",
-        details: parsedParams.error.flatten().fieldErrors,
+        details: z.flattenError(parsedParams.error).fieldErrors,
       });
     }
 
@@ -58,7 +58,7 @@ export class UpdateCollaboratorController {
     if (!parsed.success) {
       return reply.status(400).send({
         error: "Dados de atualização inválidos.",
-        details: parsed.error.flatten().fieldErrors,
+        details: z.flattenError(parsed.error).fieldErrors,
       });
     }
 

@@ -1,9 +1,9 @@
-
-import prismaClient from "../../prisma/index.js";
+import { prisma } from "../../prisma/index.js";
 
 export class ListEquipmentService {
   async execute() {
-    return prismaClient.equipment.findMany({
+    // Retrieves all equipment ordered by fleet code ascending
+    return prisma.equipment.findMany({
       orderBy: { fleet: "asc" },
     });
   }
