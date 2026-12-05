@@ -1,9 +1,9 @@
-// src/services/Operator/ListOperatorService.ts
-import prismaClient from "../../prisma/index.js";
+import { prisma } from "../../prisma/index.js";
 
 export class ListOperatorService {
   async execute() {
-    return prismaClient.operator.findMany({
+    // Retrieves all operators ordered by name ascending
+    return prisma.operator.findMany({
       orderBy: { name: "asc" },
     });
   }
