@@ -1,14 +1,12 @@
-// src/services/Operator/UpdateOperatorService.ts
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for operator update parameters compatible with exactOptionalPropertyTypes
 export interface UpdateOperatorProps {
   id: string;
   name?: string | undefined;
   registration?: string | undefined;
   city?: string | undefined;
   status?: boolean | undefined;
-  userRole: string;
 }
 
 export class UpdateOperatorService {
@@ -18,21 +16,16 @@ export class UpdateOperatorService {
     registration,
     city,
     status,
-    userRole,
   }: UpdateOperatorProps) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para atualizar operadores.",
-      );
-    }
-
-    const existing = await prismaClient.operator.findUnique({ where: { id } });
+    // Checks if an operator with this ID exists
+    const existing = await prisma.operator.findUnique({ where: { id } });
     if (!existing) {
       throw new Error("Operador não encontrado.");
     }
 
+    // Ensures the new registration number is not already used by another operator
     if (registration && registration !== existing.registration) {
-      const inUse = await prismaClient.operator.findUnique({
+      const inUse = await prisma.operator.findUnique({
         where: { registration },
       });
       if (inUse) {
@@ -40,6 +33,7 @@ export class UpdateOperatorService {
       }
     }
 
+    // Builds an object containing only provided fields
     const updateData = {
       ...(name !== undefined && { name }),
       ...(registration !== undefined && { registration }),
@@ -47,7 +41,8 @@ export class UpdateOperatorService {
       ...(status !== undefined && { status }),
     };
 
-    return prismaClient.operator.update({
+    // Updates and returns the operator record
+    return prisma.operator.update({
       where: { id },
       data: updateData,
     });
