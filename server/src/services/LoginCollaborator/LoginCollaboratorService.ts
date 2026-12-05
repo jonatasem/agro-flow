@@ -1,8 +1,8 @@
-// src/services/LoginCollaborator/LoginCollaboratorService.ts
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import prismaClient from "../../prisma/index.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for collaborator login parameters
 export interface LoginCollaboratorProps {
   registration: string;
   password: string;
@@ -10,7 +10,8 @@ export interface LoginCollaboratorProps {
 
 export class LoginCollaboratorService {
   async execute({ registration, password }: LoginCollaboratorProps) {
-    const collaborator = await prismaClient.collaborator.findUnique({
+    // Finds collaborator by unique registration number
+    const collaborator = await prisma.collaborator.findUnique({
       where: { registration },
     });
 
@@ -22,16 +23,19 @@ export class LoginCollaboratorService {
       throw new Error("Este colaborador está desativado no sistema.");
     }
 
+    // Validates password against stored hash
     const passwordMatch = await bcrypt.compare(password, collaborator.password);
     if (!passwordMatch) {
       throw new Error("Senha incorreta.");
     }
 
+    // Ensures JWT signing secret is configured
     const secret = process.env.JWT_SECRET;
     if (!secret) {
       throw new Error("A variável de ambiente JWT_SECRET não foi definida.");
     }
 
+    // Signs JWT token with collaborator metadata and 8-hour expiration
     const token = jwt.sign(
       {
         name: collaborator.name,

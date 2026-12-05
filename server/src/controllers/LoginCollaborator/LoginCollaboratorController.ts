@@ -1,25 +1,33 @@
-// src/controllers/LoginCollaborator/LoginCollaboratorController.ts
 import type { FastifyRequest, FastifyReply } from "fastify";
+import { z } from "zod";
 import { LoginCollaboratorService } from "../../services/LoginCollaborator/LoginCollaboratorService.js";
+
+// Validates login credentials sent in the request body
+const loginCollaboratorSchema = z.object({
+  registration: z
+    .string()
+    .trim()
+    .min(4, "A matrícula deve ter no mínimo 4 caracteres."),
+  password: z.string().min(1, "A senha é obrigatória."),
+});
 
 export class LoginCollaboratorController {
   async handle(request: FastifyRequest, reply: FastifyReply) {
-    const { registration, password } = (request.body ?? {}) as {
-      registration?: string;
-      password?: string;
-    };
-
-    if (!registration?.trim() || !password) {
-      return reply
-        .status(400)
-        .send({ error: "Matrícula e senha são obrigatórias." });
+    // Validates request body using Zod
+    const parsed = loginCollaboratorSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: "Dados de login inválidos.",
+        details: z.treeifyError(parsed.error),
+      });
     }
 
+    // Calls the service to authenticate the collaborator
     try {
       const service = new LoginCollaboratorService();
       const result = await service.execute({
-        registration: registration.trim(),
-        password,
+        registration: parsed.data.registration,
+        password: parsed.data.password,
       });
       return reply.status(200).send(result);
     } catch (error: unknown) {

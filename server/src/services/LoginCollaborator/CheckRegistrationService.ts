@@ -1,13 +1,14 @@
-// src/services/LoginCollaborator/CheckRegistrationService.ts
-import prismaClient from "../../prisma/index.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for collaborator registration lookup parameters
 export interface CheckRegistrationProps {
   registration: string;
 }
 
 export class CheckRegistrationService {
   async execute({ registration }: CheckRegistrationProps) {
-    const collaborator = await prismaClient.collaborator.findUnique({
+    // Fetches only name and active status for the given registration
+    const collaborator = await prisma.collaborator.findUnique({
       where: { registration },
       select: {
         name: true,
