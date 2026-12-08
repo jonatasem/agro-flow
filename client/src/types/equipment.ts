@@ -1,3 +1,4 @@
+// Agricultural equipment or fleet vehicle entity
 export interface Equipment {
   id: string;
   fleet: string;

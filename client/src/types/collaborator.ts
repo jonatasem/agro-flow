@@ -1,3 +1,4 @@
+// System user / collaborator entity
 export interface Collaborator {
   id: string;
   name: string;

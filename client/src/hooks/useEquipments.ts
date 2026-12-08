@@ -1,4 +1,3 @@
-// src/hooks/useEquipments.ts
 import {
   equipmentService,
   type CreateEquipmentInput,
@@ -8,6 +7,7 @@ import { useCrudResource } from "./useCrudResource";
 
 export type { CreateEquipmentInput, UpdateEquipmentInput };
 
+// Manages agricultural equipment list state and CRUD operations
 export function useEquipments() {
   const crud = useCrudResource(equipmentService, {
     loadError: "Erro ao carregar equipamentos.",

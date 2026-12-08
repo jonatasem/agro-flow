@@ -1,9 +1,9 @@
-// src/app/login/page.tsx
 "use client";
 
 import React from "react";
 import { useLoginForm } from "@/hooks/useLoginForm";
 
+// Two-step login screen using collaborator registration and password
 export default function LoginPage() {
   const {
     step,
@@ -35,7 +35,10 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl text-center font-medium">
+          <div
+            role="alert"
+            className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl text-center font-medium"
+          >
             {error}
           </div>
         )}
@@ -66,6 +69,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting || !registration.trim()}
+              aria-busy={isSubmitting}
               className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? "Verificando..." : "Avançar"}
@@ -114,6 +118,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting || !password.trim()}
+              aria-busy={isSubmitting}
               className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? "Entrando..." : "Entrar no Sistema"}
