@@ -1,29 +1,30 @@
-// src/services/SectorService/StartSectorServiceService.ts
-import prismaClient from "../../prisma/index.js";
+import { prisma } from "../../prisma/index.js";
+
+// Interface for StartSectorServiceService parameters
+export interface StartSectorServiceProps {
+  sectorServiceId: string;
+  tecnicoId: string;
+}
 
 export class StartSectorServiceService {
-  async execute({
-    sectorServiceId,
-    tecnicoId,
-  }: {
-    sectorServiceId: string;
-    tecnicoId: string;
-  }) {
-    const sectorService = await prismaClient.sectorService.findUnique({
+  async execute({ sectorServiceId, tecnicoId }: StartSectorServiceProps) {
+    // Checks if the sector service record exists
+    const sectorService = await prisma.sectorService.findUnique({
       where: { id: sectorServiceId },
     });
-
     if (!sectorService) {
       throw new Error("Serviço não encontrado.");
     }
 
+    // Ensures maintenance can only start from AGUARDANDO_MANUTENCAO status
     if (sectorService.status !== "AGUARDANDO_MANUTENCAO") {
       throw new Error(
         `Este serviço não pode ser iniciado pois seu status atual é: ${sectorService.status}`,
       );
     }
 
-    return prismaClient.sectorService.update({
+    // Updates status, assigned technician, and maintenance start timestamp
+    return prisma.sectorService.update({
       where: { id: sectorServiceId },
       data: {
         status: "EM_MANUTENCAO",

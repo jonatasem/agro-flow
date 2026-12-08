@@ -1,37 +1,37 @@
-// src/services/SectorService/DeleteSectorService.ts
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
+
+// Interface for DeleteSectorService parameters
+export interface DeleteSectorProps {
+  id: string;
+}
 
 export class DeleteSectorService {
-  async execute({ id, userRole }: { id: string; userRole: string }) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para excluir setores da ordem de serviço.",
-      );
-    }
-
-    const sector = await prismaClient.sectorService.findUnique({
+  async execute({ id }: DeleteSectorProps) {
+    // Checks if the target sector service exists and gets its parent work order ID
+    const sector = await prisma.sectorService.findUnique({
       where: { id },
       select: { id: true, workOrderId: true },
     });
-
     if (!sector) {
       throw new Error("Setor da ordem de serviço não encontrado.");
     }
 
-    const totalSectors = await prismaClient.sectorService.count({
+    // Counts total sectors in the parent work order
+    const totalSectors = await prisma.sectorService.count({
       where: { workOrderId: sector.workOrderId },
     });
 
+    // Deletes the entire work order when this is its only sector
     if (totalSectors <= 1) {
-      await prismaClient.workOrder.delete({ where: { id: sector.workOrderId } });
+      await prisma.workOrder.delete({ where: { id: sector.workOrderId } });
       return {
         message: "Ordem de serviço e seu único setor excluídos com sucesso.",
         deletedWorkOrder: true,
       };
     }
 
-    const deletedSector = await prismaClient.sectorService.delete({
+    // Deletes only the target sector when other sectors remain in the work order
+    const deletedSector = await prisma.sectorService.delete({
       where: { id },
     });
 
