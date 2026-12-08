@@ -1,14 +1,17 @@
-import prismaClient from "../../prisma/index.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for ListWorkOrderService parameters
 export interface ListWorkOrderProps {
   status?: string | undefined;
 }
 
 export class ListWorkOrderService {
   async execute({ status }: ListWorkOrderProps) {
+    // Applies uppercase status filter when provided
     const whereClause = status ? { status: status.toUpperCase() } : {};
 
-    return prismaClient.workOrder.findMany({
+    // Fetches work orders with equipment and sector relations ordered by newest first
+    return prisma.workOrder.findMany({
       where: whereClause,
       include: {
         equipment: true,

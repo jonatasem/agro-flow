@@ -1,24 +1,22 @@
 import { prisma } from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
 
-// interface for data sector
+// Interface for sector payload data
 export interface SectorDataProps {
   setor: string;
   qth: string;
   city: string;
-  operatorId?: string;
+  operatorId?: string | undefined;
   qruDescricao: string;
 }
 
-// interface for WorkOrderService
+// Interface for CreateWorkOrderService parameters
 export interface CreateWorkOrderProps {
   equipmentId: string;
   setores: SectorDataProps[];
   criadoPor: string;
-  userRole: string;
 }
 
-// Requires following the official include pattern for workOrder in prisma.
+// Standard Prisma include structure for work order responses
 const WORK_ORDER_INCLUDE = {
   equipment: true,
   setores: {
@@ -31,26 +29,21 @@ const WORK_ORDER_INCLUDE = {
 } as const;
 
 export class CreateWorkOrderService {
-  async execute({
-    equipmentId,
-    setores,
-    criadoPor,
-    userRole,
-  }: CreateWorkOrderProps) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para abrir ordens de serviço.",
-      );
+  async execute({ equipmentId, setores, criadoPor }: CreateWorkOrderProps) {
+    // Ensures at least one sector is provided
+    if (setores.length === 0) {
+      throw new Error("Informe ao menos um setor para a ordem de serviço.");
     }
 
+    // Verifies that the creator collaborator exists
     const creator = await prisma.collaborator.findUnique({
       where: { id: criadoPor },
     });
-
     if (!creator) {
       throw new Error("Usuário criador não encontrado.");
     }
 
+    // Verifies that the target equipment exists
     const equipment = await prisma.equipment.findUnique({
       where: { id: equipmentId },
     });
@@ -58,13 +51,21 @@ export class CreateWorkOrderService {
       throw new Error("Equipamento não encontrado.");
     }
 
-    // Valida ou resolve operadores (aceita ID do banco ou matrícula)
+    // Resolves each operator by database ID or registration number
+    const operatorCache = new Map<string, string>();
     const resolvedOperatorIds: string[] = [];
+
     for (const item of setores) {
       if (!item.operatorId) {
         throw new Error(
           "Selecione um operador para o setor (o banco exige operador vinculado).",
         );
+      }
+
+      const cachedId = operatorCache.get(item.operatorId);
+      if (cachedId) {
+        resolvedOperatorIds.push(cachedId);
+        continue;
       }
 
       const operator =
@@ -81,9 +82,11 @@ export class CreateWorkOrderService {
         );
       }
 
+      operatorCache.set(item.operatorId, operator.id);
       resolvedOperatorIds.push(operator.id);
     }
 
+    // Checks if there is already an open work order for this equipment
     const activeWorkOrder = await prisma.workOrder.findFirst({
       where: {
         equipmentId: equipment.id,
@@ -101,6 +104,7 @@ export class CreateWorkOrderService {
       status: "AGUARDANDO_MANUTENCAO",
     }));
 
+    // Appends new sectors when an open work order already exists
     if (activeWorkOrder) {
       await prisma.sectorService.createMany({
         data: sectorsToCreate.map((s) => ({
@@ -121,6 +125,7 @@ export class CreateWorkOrderService {
       return updated;
     }
 
+    // Creates a new open work order with its initial sectors
     return prisma.workOrder.create({
       data: {
         equipmentId: equipment.id,
