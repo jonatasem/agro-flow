@@ -5,30 +5,39 @@ import routes from "./routes/index.js";
 const app = fastify({ logger: false });
 
 const urlProd = process.env.URL_PROD;
-const port = process.env.PORT;
+const portEnv = process.env.PORT;
 
+// Ensures required environment variables are present before starting the server
 if (!urlProd) {
   throw new Error("Informe a url do frontend.");
 }
 
-if (!port) {
+if (!portEnv) {
   throw new Error("Informe uma porta.");
 }
 
+const port = Number(portEnv);
+if (Number.isNaN(port) || port <= 0) {
+  throw new Error("Informe uma porta válida.");
+}
+
 const start = async () => {
-  await app.register(cors, {
-    origin: urlProd,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  });
-
-  await app.register(routes);
-
   try {
+    // Registers CORS and application routes
+    await app.register(cors, {
+      origin: urlProd,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    });
+
+    await app.register(routes);
+
+    // Starts listening on all network interfaces
     await app.listen({
-      port: Number(port),
+      port,
       host: "0.0.0.0",
     });
+
     console.log(`Server is running on port ${port}`);
   } catch (err) {
     console.error(err);

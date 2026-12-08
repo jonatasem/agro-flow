@@ -1,12 +1,15 @@
+// Prisma client generator configuration
 generator client {
   provider = "prisma-client-js"
 }
 
+// MongoDB datasource configuration
 datasource db {
   provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
+// System user who creates or handles sector maintenance services
 model Collaborator {
   id           String   @id @map("_id") @default(auto()) @db.ObjectId
   name         String
@@ -25,18 +28,20 @@ model Collaborator {
   @@map("collaborator")
 }
 
+// Equipment tracked across work orders
 model Equipment {
-  id            String      @id @map("_id") @default(auto()) @db.ObjectId
-  name          String
-  fleet         String      @unique
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  id        String      @id @map("_id") @default(auto()) @db.ObjectId
+  name      String
+  fleet     String      @unique
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
   workOrder WorkOrder[]
 
   @@map("equipment")
 }
 
+// Field operator assigned to sector services
 model Operator {
   id           String          @id @map("_id") @default(auto()) @db.ObjectId
   name         String
@@ -51,57 +56,58 @@ model Operator {
   @@map("operator")
 }
 
+// Maintenance work order grouped by equipment and sector services
 model WorkOrder {
   id          String          @id @map("_id") @default(auto()) @db.ObjectId
   equipmentId String          @db.ObjectId
   equipment   Equipment       @relation(fields: [equipmentId], references: [id])
-  status      String          @default("ABERTA") 
+  status      String          @default("ABERTA")
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  setores     SectorService[]
+  setores SectorService[]
 
   @@map("work_order")
 }
 
+// Individual sector maintenance task inside a work order
 model SectorService {
   id                   String        @id @map("_id") @default(auto()) @db.ObjectId
   workOrderId          String        @db.ObjectId
   workOrder            WorkOrder     @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-  setor                String    
-  status               String        @default("AGUARDANDO_MANUTENCAO") 
-  qruDescricao         String    
-  solucaoTecnico       String        @default("") 
-  tipoCausa            String?       
-  motivoPausa          String?       
+  setor                String
+  status               String        @default("AGUARDANDO_MANUTENCAO")
+  qruDescricao         String
+  solucaoTecnico       String        @default("")
+  tipoCausa            String?
+  motivoPausa          String?
   qth                  String
-  city                 String 
-
+  city                 String
   operatorId           String        @db.ObjectId
   operator             Operator      @relation(fields: [operatorId], references: [id])
-
   criadoPorId          String        @db.ObjectId
   criador              Collaborator  @relation("CriadorServico", fields: [criadoPorId], references: [id])
   tecnicoResponsavelId String?       @db.ObjectId
   tecnicoResponsavel   Collaborator? @relation("TecnicoResponsavel", fields: [tecnicoResponsavelId], references: [id])
   dataCriacao          DateTime      @default(now())
-  dataInicioManutencao DateTime? 
-  dataFimManutencao    DateTime? 
-  tempoManutencao      Int?          
+  dataInicioManutencao DateTime?
+  dataFimManutencao    DateTime?
+  tempoManutencao      Int?
 
-  pauses               ServicePause[]
+  pauses ServicePause[]
 
   @@map("sector_service")
 }
 
+// Pause and resume history for a sector service
 model ServicePause {
   id              String        @id @map("_id") @default(auto()) @db.ObjectId
   sectorServiceId String        @db.ObjectId
   sectorService   SectorService @relation(fields: [sectorServiceId], references: [id], onDelete: Cascade)
-  reason          String        
+  reason          String
   description     String?
   pausedAt        DateTime      @default(now())
-  resumedAt       DateTime?     
+  resumedAt       DateTime?
 
   @@map("service_pause")
 }

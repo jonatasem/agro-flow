@@ -1,20 +1,14 @@
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for GetWorkOrderByIdService parameters
 export interface GetWorkOrderByIdProps {
   workOrderId: string;
-  userRole: string;
 }
 
 export class GetWorkOrderByIdService {
-  async execute({ workOrderId, userRole }: GetWorkOrderByIdProps) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para consultar detalhes da ordem de serviço.",
-      );
-    }
-
-    const workOrder = await prismaClient.workOrder.findUnique({
+  async execute({ workOrderId }: GetWorkOrderByIdProps) {
+    // Fetches the work order along with equipment and sector details
+    const workOrder = await prisma.workOrder.findUnique({
       where: { id: workOrderId },
       include: {
         equipment: true,
@@ -29,6 +23,7 @@ export class GetWorkOrderByIdService {
       },
     });
 
+    // Throws if no work order matches the given ID
     if (!workOrder) {
       throw new Error("Ordem de Serviço não encontrada.");
     }
