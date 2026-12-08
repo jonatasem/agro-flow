@@ -1,60 +1,52 @@
-// Dicionário de Permissões do Sistema
+// System permission dictionary
 export const PERMISSIONS = {
-  COLLABORATOR_MANAGE: 'collaborator:manage',
-  OPERATOR_MANAGE: 'operator:manage',
-  EQUIPMENT_CREATE: 'equipment:create',
-  EQUIPMENT_VIEW: 'equipment:view',
-  WORK_ORDER_CREATE: 'work_order:create',
-  WORK_ORDER_EXECUTE: 'work_order:execute',
-  METRICS_VIEW: 'metrics:view',
+  COLLABORATOR_MANAGE: "collaborator:manage",
+  OPERATOR_MANAGE: "operator:manage",
+  EQUIPMENT_CREATE: "equipment:create",
+  EQUIPMENT_VIEW: "equipment:view",
+  WORK_ORDER_CREATE: "work_order:create",
+  WORK_ORDER_MANAGE: "work_order:manage",
+  WORK_ORDER_EXECUTE: "work_order:execute",
+  METRICS_VIEW: "metrics:view",
 } as const;
 
-// Tipo TypeScript derivado automaticamente das chaves e valores de PERMISSIONS
+// Union type derived from PERMISSIONS values
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 
-// Lista com todas as permissões do sistema
-const ALL_PERMISSIONS = Object.values(PERMISSIONS);
+// Full permission list granted to management and COA roles
+const ALL_PERMISSIONS: readonly Permission[] = Object.values(PERMISSIONS);
 
-// Mapeamento de Permissões por Cargo
-export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
-  // Cargos com acesso total e irrestrito ao sistema
+// Role-to-permission mapping using normalized role keys
+export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
+  // Management and COA roles with unrestricted access
   admin: ALL_PERMISSIONS,
   gerente: ALL_PERMISSIONS,
   supervisor: ALL_PERMISSIONS,
   lider: ALL_PERMISSIONS,
   coa: ALL_PERMISSIONS,
 
-  // Cargos operacionais com acesso restrito a visualização e execução
-  tecnico: [
-    PERMISSIONS.EQUIPMENT_VIEW,
-    PERMISSIONS.WORK_ORDER_EXECUTE,
-  ],
-
-  auxiliar: [
-    PERMISSIONS.EQUIPMENT_VIEW,
-    PERMISSIONS.WORK_ORDER_EXECUTE,
-  ],
+  // Field roles restricted to viewing equipment and executing maintenance
+  tecnico: [PERMISSIONS.EQUIPMENT_VIEW, PERMISSIONS.WORK_ORDER_EXECUTE],
+  auxiliar: [PERMISSIONS.EQUIPMENT_VIEW, PERMISSIONS.WORK_ORDER_EXECUTE],
 };
 
-// Funções Auxiliares
-
-// Normaliza a string do cargo (remove acentos, espaços extras e converte para letras minúsculas).
+// Normalizes a role string by removing accents, extra spaces, and uppercase letters
 export function normalizeRole(role?: string): string {
-  if (!role) return '';
+  if (!role) return "";
 
   return role
     .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .trim();
 }
 
-// Valida se um determinado cargo possui permissão para executar uma ação específica.
+// Checks whether a given role grants the requested permission
 export function hasPermission(role?: string, permission?: Permission): boolean {
   if (!role || !permission) return false;
 
   const normalizedRole = normalizeRole(role);
-  const userPermissions = ROLE_PERMISSIONS[normalizedRole] || [];
+  const userPermissions = ROLE_PERMISSIONS[normalizedRole] ?? [];
 
   return userPermissions.includes(permission);
 }

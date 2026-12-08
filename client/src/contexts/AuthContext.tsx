@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useCallback, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { authService } from "@/services/authService";
 import {
   clearSessionStorage,
@@ -12,9 +18,9 @@ export interface User {
   id: string;
   name: string;
   role: string;
-  city?: string;
-  sector?: string;
-  registration?: string;
+  city?: string | undefined;
+  sector?: string | undefined;
+  registration?: string | undefined;
 }
 
 export interface AuthContextType {
@@ -29,7 +35,8 @@ export interface AuthContextType {
 
 export const AuthContext = createContext<AuthContextType | null>(null);
 
-function getInitialUser(): User | null {
+// Reads and validates persisted session data from localStorage on the client
+function readStoredUser(): User | null {
   if (typeof window === "undefined") return null;
 
   const storedToken = localStorage.getItem(TOKEN_KEY);
@@ -44,11 +51,18 @@ function getInitialUser(): User | null {
   }
 }
 
+// Provides authentication state, session persistence, and sign-in/sign-out handlers
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [user, setUser] = useState<User | null>(getInitialUser);
-  const [loading] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Hydrates session after mount to keep server and client initial renders aligned
+  useEffect(() => {
+    setUser(readStoredUser());
+    setLoading(false);
+  }, []);
 
   const updateUser = useCallback((data: Partial<User>) => {
     setUser((prev) => {
@@ -72,14 +86,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const signIn = useCallback(async (registration: string, password: string) => {
-    const data = await authService.login({ registration, password });
+    const cleanRegistration = registration.trim();
+    const data = await authService.login({
+      registration: cleanRegistration,
+      password,
+    });
     const userData: User = {
       id: data.id,
       name: data.name,
       role: data.role,
       city: data.city,
       sector: data.sector,
-      registration,
+      registration: cleanRegistration,
     };
 
     localStorage.setItem(TOKEN_KEY, data.token);
@@ -97,7 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       signOut,
       updateUser,
     }),
-    [user, loading, checkRegistration, signIn, signOut, updateUser]
+    [user, loading, checkRegistration, signIn, signOut, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

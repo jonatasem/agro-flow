@@ -1,4 +1,3 @@
-// src/hooks/useCollaborator.ts
 import {
   collaboratorService,
   type CreateCollaboratorInput,
@@ -8,6 +7,7 @@ import { useCrudResource } from "./useCrudResource";
 
 export type { CreateCollaboratorInput, UpdateCollaboratorInput };
 
+// Manages collaborator list state and CRUD operations
 export function useCollaborator() {
   const crud = useCrudResource(collaboratorService, {
     loadError: "Erro ao carregar colaboradores.",

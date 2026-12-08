@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "./useAuth";
 import { getErrorMessage } from "@/utils/getErrorMessage";
 
+// Manages two-step login state (registration verification followed by password sign-in)
 export function useLoginForm() {
   const { checkRegistration, signIn } = useAuth();
   const router = useRouter();
@@ -15,7 +16,7 @@ export function useLoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleCheckRegistration = async (
-    e: React.FormEvent<HTMLFormElement>
+    e: React.FormEvent<HTMLFormElement>,
   ) => {
     e.preventDefault();
     if (!registration.trim()) return;

@@ -15,9 +15,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "AgroFlow - Gestão Operacional",
-  description: "Sistema corporativo de ordens de serviço e controlo de frotas.",
+  description: "Sistema corporativo de ordens de serviço e controle de frotas.",
 };
 
+// Wraps the application with global fonts and authentication state
 export default function RootLayout({
   children,
 }: {
@@ -28,7 +29,7 @@ export default function RootLayout({
       lang="pt-BR"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

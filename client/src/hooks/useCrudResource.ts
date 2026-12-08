@@ -1,5 +1,4 @@
-// src/hooks/useCrudResource.ts
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { getErrorMessage } from "@/utils/getErrorMessage";
 
 interface CrudService<TItem, TCreate, TUpdate> {
@@ -16,6 +15,7 @@ interface CrudMessages {
   deleteError: string;
 }
 
+// Generic CRUD state hook managing list loading, errors, and optimistic cache updates
 export function useCrudResource<
   TItem extends { id: string },
   TCreate,
@@ -25,18 +25,43 @@ export function useCrudResource<
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const serviceRef = useRef(service);
+  const messagesRef = useRef(messages);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    serviceRef.current = service;
+    messagesRef.current = messages;
+  }, [service, messages]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const refetch = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await service.getAll();
-      setItems(data);
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, messages.loadError));
-    } finally {
-      setLoading(false);
+    if (mountedRef.current) {
+      setLoading(true);
+      setError("");
     }
-  }, [service, messages.loadError]);
+
+    try {
+      const data = await serviceRef.current.getAll();
+      if (mountedRef.current) {
+        setItems(data);
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setError(getErrorMessage(err, messagesRef.current.loadError));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     void refetch();
@@ -44,11 +69,13 @@ export function useCrudResource<
 
   const createItem = async (payload: TCreate): Promise<TItem> => {
     try {
-      const created = await service.create(payload);
-      setItems((prev) => [...prev, created]);
+      const created = await serviceRef.current.create(payload);
+      if (mountedRef.current) {
+        setItems((prev) => [...prev, created]);
+      }
       return created;
     } catch (err: unknown) {
-      throw new Error(getErrorMessage(err, messages.createError), {
+      throw new Error(getErrorMessage(err, messagesRef.current.createError), {
         cause: err,
       });
     }
@@ -56,13 +83,15 @@ export function useCrudResource<
 
   const updateItem = async (id: string, payload: TUpdate): Promise<TItem> => {
     try {
-      const updated = await service.update(id, payload);
-      setItems((prev) =>
-        prev.map((item) => (item.id === id ? updated : item))
-      );
+      const updated = await serviceRef.current.update(id, payload);
+      if (mountedRef.current) {
+        setItems((prev) =>
+          prev.map((item) => (item.id === id ? updated : item)),
+        );
+      }
       return updated;
     } catch (err: unknown) {
-      throw new Error(getErrorMessage(err, messages.updateError), {
+      throw new Error(getErrorMessage(err, messagesRef.current.updateError), {
         cause: err,
       });
     }
@@ -70,10 +99,12 @@ export function useCrudResource<
 
   const deleteItem = async (id: string): Promise<void> => {
     try {
-      await service.delete(id);
-      setItems((prev) => prev.filter((item) => item.id !== id));
+      await serviceRef.current.delete(id);
+      if (mountedRef.current) {
+        setItems((prev) => prev.filter((item) => item.id !== id));
+      }
     } catch (err: unknown) {
-      throw new Error(getErrorMessage(err, messages.deleteError), {
+      throw new Error(getErrorMessage(err, messagesRef.current.deleteError), {
         cause: err,
       });
     }

@@ -1,5 +1,6 @@
 import type { Collaborator } from "./collaborator";
 import type { Equipment } from "./equipment";
+import type { Operator } from "./operator";
 
 export const SETORES = [
   "Agricultura de Precisão",
@@ -28,16 +29,20 @@ export type SectorStatus =
 
 export type WorkOrderStatus = "ABERTA" | "EM_ANDAMENTO" | "FINALIZADA";
 
-export interface SectorOperator {
+// Pause log entry associated with a sector maintenance service
+export interface ServicePause {
   id: string;
-  name: string;
-  registration: string;
-  city: string;
+  sectorServiceId: string;
+  motivo?: string | null;
+  pausedAt: string;
+  resumedAt?: string | null;
 }
 
+// Individual sector maintenance item belonging to a work order
 export interface SectorService {
   id: string;
   workOrderId: string;
+  operatorId?: string | null;
   setor: string;
   status: SectorStatus;
   qruDescricao: string;
@@ -52,11 +57,13 @@ export interface SectorService {
   dataInicioManutencao?: string | null;
   dataFimManutencao?: string | null;
   tempoManutencao?: number | null;
-  operator?: SectorOperator | null;
+  operator?: Operator | null;
   criador?: Collaborator;
   tecnicoResponsavel?: Collaborator | null;
+  pauses?: ServicePause[];
 }
 
+// Root work order entity grouping equipment and sector services
 export interface WorkOrder {
   id: string;
   equipmentId: string;
@@ -65,23 +72,26 @@ export interface WorkOrder {
   createdAt: string;
   updatedAt?: string;
   equipment: Equipment;
-  operator?: SectorOperator | Collaborator | null;
+  operator?: Operator | Collaborator | null;
   setores: SectorService[];
 }
 
+// Payload item used when creating a new sector service
 export interface CreateSectorInput {
   setor: string;
   qth: string;
   city: string;
-  operatorId?: string;
+  operatorId?: string | undefined;
   qruDescricao: string;
 }
 
+// Payload used when creating a new work order
 export interface CreateWorkOrderInput {
   equipmentId: string;
   setores: CreateSectorInput[];
 }
 
+// Payload used when updating an existing sector service
 export type UpdateSectorInput = Partial<{
   setor: string;
   qruDescricao: string;
@@ -92,4 +102,5 @@ export type UpdateSectorInput = Partial<{
   solucaoTecnico: string;
   tipoCausa: string;
   status: SectorStatus;
+  tecnicoResponsavelId: string;
 }>;

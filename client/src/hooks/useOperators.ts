@@ -1,4 +1,3 @@
-// src/hooks/useOperators.ts
 import {
   operatorService,
   type CreateOperatorInput,
@@ -8,6 +7,7 @@ import { useCrudResource } from "./useCrudResource";
 
 export type { CreateOperatorInput, UpdateOperatorInput };
 
+// Manages fleet operator state and CRUD operations
 export function useOperators() {
   const crud = useCrudResource(operatorService, {
     loadError: "Erro ao carregar operadores.",

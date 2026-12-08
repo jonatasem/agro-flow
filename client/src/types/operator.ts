@@ -1,3 +1,4 @@
+// Machine or fleet operator entity
 export interface Operator {
   id: string;
   name: string;
