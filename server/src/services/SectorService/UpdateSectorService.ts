@@ -1,7 +1,6 @@
-// src/services/SectorService/UpdateSectorService.ts
-import prismaClient from "../../prisma/index.js";
-import { isManagement } from "../../config/roles.js";
+import { prisma } from "../../prisma/index.js";
 
+// Interface for UpdateSectorService parameters
 export interface UpdateSectorProps {
   id: string;
   setor?: string | undefined;
@@ -16,30 +15,34 @@ export interface UpdateSectorProps {
 }
 
 export class UpdateSectorService {
-  async execute(data: UpdateSectorProps, userRole: string) {
-    if (!isManagement(userRole)) {
-      throw new Error(
-        "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para atualizar setores.",
-      );
-    }
-
-    const existing = await prismaClient.sectorService.findUnique({
+  async execute(data: UpdateSectorProps) {
+    // Checks if the target sector service exists
+    const existing = await prisma.sectorService.findUnique({
       where: { id: data.id },
     });
-
     if (!existing) {
       throw new Error("Setor da ordem de serviço não encontrado.");
     }
 
+    // Resolves operator by ID or registration when provided
+    let resolvedOperatorId: string | undefined;
     if (data.operatorId) {
-      const operatorExists = await prismaClient.operator.findUnique({
-        where: { id: data.operatorId },
-      });
-      if (!operatorExists) {
+      const operator =
+        (await prisma.operator.findUnique({
+          where: { id: data.operatorId },
+        })) ??
+        (await prisma.operator.findUnique({
+          where: { registration: data.operatorId },
+        }));
+
+      if (!operator) {
         throw new Error("Operador não encontrado com este ID.");
       }
+
+      resolvedOperatorId = operator.id;
     }
 
+    // Builds update payload only with defined fields
     const updateData = {
       ...(data.setor !== undefined && { setor: data.setor }),
       ...(data.qruDescricao !== undefined && { qruDescricao: data.qruDescricao }),
@@ -53,10 +56,13 @@ export class UpdateSectorService {
       ...(data.tecnicoResponsavelId !== undefined && {
         tecnicoResponsavelId: data.tecnicoResponsavelId,
       }),
-      ...(data.operatorId !== undefined && { operatorId: data.operatorId }),
+      ...(resolvedOperatorId !== undefined && {
+        operatorId: resolvedOperatorId,
+      }),
     };
 
-    return prismaClient.sectorService.update({
+    // Updates the sector service record and returns related entities
+    return prisma.sectorService.update({
       where: { id: data.id },
       data: updateData,
       include: {

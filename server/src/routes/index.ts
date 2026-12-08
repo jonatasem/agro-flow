@@ -1,4 +1,3 @@
-// src/routes/index.ts
 import type {
   FastifyInstance,
   FastifyPluginOptions,
@@ -24,7 +23,6 @@ import { CreateOperatorController } from "../controllers/Operator/CreateOperator
 import { ListOperatorController } from "../controllers/Operator/ListOperatorController.js";
 import { UpdateOperatorController } from "../controllers/Operator/UpdateOperatorController.js";
 import { DeleteOperatorController } from "../controllers/Operator/DeleteOperatorController.js";
-
 import { CreateWorkOrderController } from "../controllers/WorkOrder/CreateWorkOrderController.js";
 import { ListWorkOrderController } from "../controllers/WorkOrder/ListWorkOrderController.js";
 import { GetWorkOrderByIdController } from "../controllers/WorkOrder/GetWorkOrderByIdController.js";
@@ -36,11 +34,12 @@ import { ResumeSectorController } from "../controllers/SectorService/ResumeSecto
 import { FinishSectorServiceController } from "../controllers/SectorService/FinishSectorServiceController.js";
 import { DeleteSectorController } from "../controllers/SectorService/DeleteSectorController.js";
 
+// Registers public and authenticated API routes
 export async function routes(
   fastify: FastifyInstance,
   _options: FastifyPluginOptions,
 ) {
-  // Rotas públicas
+  // Public authentication routes
   fastify.post("/login", (req: FastifyRequest, reply: FastifyReply) =>
     new LoginCollaboratorController().handle(req, reply),
   );
@@ -51,11 +50,11 @@ export async function routes(
       new CheckRegistrationController().handle(req, reply),
   );
 
-  // Rotas protegidas
-  fastify.register(async function protectedRoutes(subFastify) {
+  // Protected routes requiring a valid JWT session
+  fastify.register(async function protectedRoutes(subFastify: FastifyInstance) {
     subFastify.addHook("preHandler", isAuthenticated);
 
-    // Ordens de Serviço
+    // Work order routes
     subFastify.post("/work-order", (req: FastifyRequest, reply: FastifyReply) =>
       new CreateWorkOrderController().handle(req, reply),
     );
@@ -68,7 +67,7 @@ export async function routes(
         new GetWorkOrderByIdController().handle(req, reply),
     );
 
-    // Atendimento por Setor
+    // Sector service lifecycle routes
     subFastify.delete(
       "/sector-service/:id",
       (req: FastifyRequest, reply: FastifyReply) =>
@@ -100,7 +99,7 @@ export async function routes(
         new FinishSectorServiceController().handle(req, reply),
     );
 
-    // Colaboradores
+    // Collaborator routes
     subFastify.get(
       "/collaborator",
       (req: FastifyRequest, reply: FastifyReply) =>
@@ -122,7 +121,7 @@ export async function routes(
         new DeleteCollaboratorController().handle(req, reply),
     );
 
-    // Equipamentos
+    // Equipment routes
     subFastify.get("/equipment", (req: FastifyRequest, reply: FastifyReply) =>
       new ListEquipmentController().handle(req, reply),
     );
@@ -140,7 +139,7 @@ export async function routes(
         new DeleteEquipmentController().handle(req, reply),
     );
 
-    // Operadores
+    // Operator routes
     subFastify.get("/operator", (req: FastifyRequest, reply: FastifyReply) =>
       new ListOperatorController().handle(req, reply),
     );

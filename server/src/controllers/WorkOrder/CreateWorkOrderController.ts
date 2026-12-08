@@ -1,140 +1,68 @@
-import { prisma } from "../../prisma/index.js";
+import type { FastifyRequest, FastifyReply } from "fastify";
+import { z } from "zod";
+import { CreateWorkOrderService } from "../../services/WorkOrder/CreateWorkOrderService.js";
+import { sendError } from "../../utils/handleControllerError.js";
+import { isManagement } from "../../config/roles.js";
 
-// Interface for sector payload data
-export interface SectorDataProps {
-  setor: string;
-  qth: string;
-  city: string;
-  operatorId?: string | undefined;
-  qruDescricao: string;
-}
+// Validates each sector item inside the work order payload
+const sectorPayloadSchema = z.object({
+  setor: z.string().trim().min(1, "Todos os campos são obrigatórios."),
+  qth: z.string().trim().min(1, "Todos os campos são obrigatórios."),
+  city: z.string().trim().min(1, "Todos os campos são obrigatórios."),
+  operatorId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .transform((value) => value || undefined),
+  qruDescricao: z.string().trim().min(1, "Todos os campos são obrigatórios."),
+});
 
-// Interface for CreateWorkOrderService parameters
-export interface CreateWorkOrderProps {
-  equipmentId: string;
-  setores: SectorDataProps[];
-  criadoPor: string;
-}
+// Validates request body required to create or append to a work order
+const createWorkOrderBodySchema = z.object({
+  equipmentId: z.string().trim().min(1, "Todos os campos são obrigatórios."),
+  setores: z
+    .array(sectorPayloadSchema)
+    .min(1, "Todos os campos são obrigatórios."),
+});
 
-// Standard Prisma include structure for work order responses
-const WORK_ORDER_INCLUDE = {
-  equipment: true,
-  setores: {
-    include: {
-      operator: true,
-      criador: { select: { id: true, name: true, role: true } },
-      tecnicoResponsavel: { select: { id: true, name: true, role: true } },
-    },
-  },
-} as const;
-
-export class CreateWorkOrderService {
-  async execute({ equipmentId, setores, criadoPor }: CreateWorkOrderProps) {
-    // Ensures at least one sector is provided even if called outside HTTP validation
-    if (setores.length === 0) {
-      throw new Error("Informe ao menos um setor para a ordem de serviço.");
+export class CreateWorkOrderController {
+  async handle(request: FastifyRequest, reply: FastifyReply) {
+    // Checks if the user is authenticated and has a valid user ID
+    if (!request.userRole || !request.userId) {
+      return reply
+        .status(401)
+        .send({ error: "Sessão inválida ou usuário não autenticado." });
     }
 
-    // Verifies that the creator collaborator exists
-    const creator = await prisma.collaborator.findUnique({
-      where: { id: criadoPor },
-    });
-    if (!creator) {
-      throw new Error("Usuário criador não encontrado.");
+    // Checks if the logged-in user belongs to management or COA
+    if (!isManagement(request.userRole)) {
+      return reply.status(403).send({
+        error:
+          "Acesso negado. Apenas colaboradores da Gestão e COA têm permissão para abrir ordens de serviço.",
+      });
     }
 
-    // Verifies that the target equipment exists
-    const equipment = await prisma.equipment.findUnique({
-      where: { id: equipmentId },
-    });
-    if (!equipment) {
-      throw new Error("Equipamento não encontrado.");
+    // Validates request body using Zod
+    const parsedBody = createWorkOrderBodySchema.safeParse(request.body);
+    if (!parsedBody.success) {
+      return reply.status(400).send({
+        error: "Todos os campos são obrigatórios.",
+        details: z.treeifyError(parsedBody.error),
+      });
     }
 
-    // Resolves each operator by ID or registration, caching repeated lookups
-    const operatorCache = new Map<string, string>();
-    const resolvedOperatorIds: string[] = [];
-
-    for (const item of setores) {
-      if (!item.operatorId) {
-        throw new Error(
-          "Selecione um operador para o setor (o banco exige operador vinculado).",
-        );
-      }
-
-      const cachedId = operatorCache.get(item.operatorId);
-      if (cachedId) {
-        resolvedOperatorIds.push(cachedId);
-        continue;
-      }
-
-      const operator =
-        (await prisma.operator.findUnique({
-          where: { id: item.operatorId },
-        })) ??
-        (await prisma.operator.findUnique({
-          where: { registration: item.operatorId },
-        }));
-
-      if (!operator) {
-        throw new Error(
-          `Operador não encontrado para o identificador "${item.operatorId}".`,
-        );
-      }
-
-      operatorCache.set(item.operatorId, operator.id);
-      resolvedOperatorIds.push(operator.id);
-    }
-
-    // Checks if there is already an open work order for this equipment
-    const activeWorkOrder = await prisma.workOrder.findFirst({
-      where: {
-        equipmentId: equipment.id,
-        status: "ABERTA",
-      },
-    });
-
-    const sectorsToCreate = setores.map((item, idx) => ({
-      operatorId: resolvedOperatorIds[idx]!,
-      setor: item.setor.trim(),
-      qruDescricao: item.qruDescricao.trim(),
-      qth: item.qth.trim(),
-      city: item.city.trim(),
-      criadoPorId: criadoPor,
-      status: "AGUARDANDO_MANUTENCAO",
-    }));
-
-    // Appends new sectors when an open work order already exists
-    if (activeWorkOrder) {
-      await prisma.sectorService.createMany({
-        data: sectorsToCreate.map((s) => ({
-          ...s,
-          workOrderId: activeWorkOrder.id,
-        })),
+    // Calls the service to create a new work order or append sectors to an open one
+    try {
+      const result = await new CreateWorkOrderService().execute({
+        equipmentId: parsedBody.data.equipmentId,
+        setores: parsedBody.data.setores,
+        criadoPor: request.userId,
       });
 
-      const updated = await prisma.workOrder.findUnique({
-        where: { id: activeWorkOrder.id },
-        include: WORK_ORDER_INCLUDE,
-      });
-
-      if (!updated) {
-        throw new Error("Ordem de Serviço não encontrada após atualização.");
-      }
-
-      return updated;
+      return reply.status(201).send(result);
+    } catch (error: unknown) {
+      return sendError(reply, error, "Erro ao criar Ordem de Serviço.");
     }
-
-    // Creates a new open work order with its initial sectors
-    return prisma.workOrder.create({
-      data: {
-        equipmentId: equipment.id,
-        status: "ABERTA",
-        setores: {
-          create: sectorsToCreate,
-        },
-      },
-      include: WORK_ORDER_INCLUDE,
-    });
   }
 }
